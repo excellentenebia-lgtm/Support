@@ -6,6 +6,11 @@ const ADSENSE_SLOT_IDS = ["REPLACE_WITH_HOME_BANNER_SLOT","REPLACE_WITH_HOME_INC
 function showConfiguredAds(){
   const ready = /^ca-pub-\\d+$/.test(ADSENSE_PUBLISHER_ID) && ADSENSE_SLOT_IDS.every(id => /^\\d+$/.test(id));
   if(!ready) return;
+  const loader = document.createElement("script");
+  loader.async = true;
+  loader.crossOrigin = "anonymous";
+  loader.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + ADSENSE_PUBLISHER_ID;
+  document.head.appendChild(loader);
   document.querySelectorAll("ins.adsbygoogle").forEach((unit,index)=>{
     unit.dataset.adClient = ADSENSE_PUBLISHER_ID;
     unit.dataset.adSlot = ADSENSE_SLOT_IDS[index] || "";
