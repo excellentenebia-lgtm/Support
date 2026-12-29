@@ -63,6 +63,8 @@ async function submitApplication(event) {
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Your application could not be submitted. Please try again.");
     form.reset();
+    $("personalStep")?.classList.remove("hidden");
+    $("bankStep")?.classList.add("hidden");
     setFormMessage("Your application has been received. Your reference number is " + result.reference + ". Keep it safe. Submission does not guarantee approval.");
     $("applicationReference").textContent = result.reference;
     location.hash = "#complete";
