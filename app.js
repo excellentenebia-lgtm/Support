@@ -14,6 +14,7 @@ function route() {
   if (!page) { location.hash = "#home"; return; }
   window.scrollTo({ top: 0, behavior: "instant" });
   loadConfiguredAds();
+  trackPageView();
 }
 
 async function loadPublishedContent() {
