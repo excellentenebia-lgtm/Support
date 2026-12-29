@@ -11,9 +11,13 @@ function showConfiguredAds(){
   loader.crossOrigin = "anonymous";
   loader.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + ADSENSE_PUBLISHER_ID;
   document.head.appendChild(loader);
-  document.querySelectorAll("ins.adsbygoogle").forEach((unit,index)=>{
+  document.querySelectorAll(".page.active ins.adsbygoogle").forEach((unit)=>{
+    if(unit.dataset.initialized === "true") return;
+    const allUnits = Array.from(document.querySelectorAll("ins.adsbygoogle"));
+    const index = allUnits.indexOf(unit);
     unit.dataset.adClient = ADSENSE_PUBLISHER_ID;
     unit.dataset.adSlot = ADSENSE_SLOT_IDS[index] || "";
+    unit.dataset.initialized = "true";
     try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch(error) { console.warn("AdSense unit could not load",error); }
   });
 }
@@ -23,6 +27,7 @@ function route(){
   document.querySelectorAll(".page").forEach(el=>el.classList.toggle("active",el===page));
   if(!page){location.hash="#home";return;}
   window.scrollTo({top:0,behavior:"instant"});
+  showConfiguredAds();
 }
 window.addEventListener("hashchange",route);route();
 document.getElementById("themeToggle").addEventListener("click",()=>document.body.classList.toggle("dark"));
