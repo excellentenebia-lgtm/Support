@@ -165,25 +165,6 @@ app.get("/api/admin/analytics", requireAdmin, async (_req, res, next) => {
     res.set("Cache-Control","no-store").json({totals,today,daily,topPages,devices,browsers,shareRate});
   } catch(error) { next(error); }
 });
-app.get("/api/admin/content", requireAdmin, async (_req, res, next) => {
-  try { const [rows] = await pool.query("SELECT content_key, content_value, updated_at FROM site_content ORDER BY content_key"); res.json(rows); }
-  catch (error) { next(error); }
-});
-app.put("/api/admin/content", requireAdmin, requireCsrf, async (req, res, next) => {
-  try {
-    const allowed = ["headline", "subheadline", "flyer_url", "announcement"];
-    const updates = req.body && typeof req.body === "object" ? req.body : {};
-    for (const key of allowed) {
-      if (Object.prototype.hasOwnProperty.call(updates, key)) {
-        const value = cleanText(updates[key], key === "announcement" ? 3000 : 1000);
-        if (key === "flyer_url" && value && !/^https:\/\//i.test(value)) return res.status(400).json({ error: "Flyer URL must use HTTPS." });
-        await pool.query("INSERT INTO site_content (content_key, content_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE content_value=VALUES(content_value)", [key, value]);
-      }
-    }
-    res.json({ success: true });
-  } catch (error) { next(error); }
-});
-
 app.get("/admin", (_req, res) => res.sendFile(path.join(__dirname, "admin.html")));
 app.use(express.static(__dirname, { index: "index.html", dotfiles: "ignore" }));
 app.use((error, _req, res, _next) => {
