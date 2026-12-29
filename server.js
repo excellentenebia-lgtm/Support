@@ -70,7 +70,7 @@ app.post("/api/analytics/event", analyticsLimiter, sameOrigin, async (req,res,ne
       await pool.query("INSERT INTO daily_analytics(metric_date,metric_key,metric_value) VALUES(CURRENT_DATE,?,1) ON DUPLICATE KEY UPDATE metric_value=metric_value+1",["page_view:"+page]);
       const ua=req.get("user-agent")||"";
       const device=/ipad|tablet/i.test(ua)?"tablet":(/mobile|android|iphone/i.test(ua)?"mobile":"desktop");
-      const browser=/edg\\//i.test(ua)?"Edge":(/firefox\\//i.test(ua)?"Firefox":(/chrome\\//i.test(ua)?"Chrome":(/safari\\//i.test(ua)?"Safari":"Other")));
+      const browser=/edg/i.test(ua)?"Edge":(/firefox/i.test(ua)?"Firefox":(/chrome/i.test(ua)?"Chrome":(/safari/i.test(ua)?"Safari":"Other")));
       await pool.query("INSERT INTO daily_analytics(metric_date,metric_key,metric_value) VALUES(CURRENT_DATE,?,1),(CURRENT_DATE,?,1) ON DUPLICATE KEY UPDATE metric_value=metric_value+1",["device:"+device,"browser:"+browser]);
     } else if(event==="share_completed"){
       await pool.query("INSERT INTO daily_analytics(metric_date,metric_key,metric_value) VALUES(CURRENT_DATE,'share_completed',1) ON DUPLICATE KEY UPDATE metric_value=metric_value+1");
@@ -104,7 +104,7 @@ app.post("/api/applications", applicationLimiter, sameOrigin, async (req, res, n
     const accountName = cleanText(body.account_name, 160);
     const accountNumber = cleanText(body.account_number, 10);
     const reason = cleanText(body.reason, 3000);
-    if (!fullName || !validEmail(email) || phone.length < 7 || !state || !lga || !bankName || !accountName || !/^\\d{10}$/.test(accountNumber) || reason.length < 10) {
+    if (!fullName || !validEmail(email) || phone.length < 7 || !state || !lga || !bankName || !accountName || !/^\d{10}$/.test(accountNumber) || reason.length < 10) {
       return res.status(400).json({ error: "Please complete all personal and bank fields. Account number must contain exactly 10 digits." });
     }
     const [result] = await pool.query(
