@@ -5,10 +5,10 @@ Node.js/Express public programme website with an application form and an analyti
 ## Data separation
 - Application submissions are stored in the restricted `applicants` table for application processing.
 - No admin-dashboard API can list, search, view, export or edit applicant records.
-- The administrator dashboard shows aggregate page views, completed share actions and application-submission totals only.
+- The administrator dashboard shows aggregate page views, broad device/browser categories, completed share actions and application-submission totals only.
 - Analytics stores daily counters only. It does not store IP addresses, visitor IDs, names, email addresses, phone numbers or application contents.
 - Page views are visits, not unique people. Share metrics count a successful browser share action or copy action; they cannot prove recipients opened the link.
-- The current application form collects full name, state, LGA, phone, email and reason. It does not request passwords, PINs or OTPs.
+- The current application form collects full name, state of origin, LGA, phone, email, bank name, account name, 10-digit account number and support explanation. No password is collected. It does not request passwords, PINs or OTPs.
 
 ## Deploy
 1. Create a private MySQL 8 database and restricted database user.
