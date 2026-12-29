@@ -38,7 +38,7 @@ app.use(session({
 }));
 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many login attempts. Try again in 15 minutes." } });
-const applicationLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many applications from this connection. Please try again later." } });
+const applicationLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many applications from this connection. Please try again later." } });\nconst analyticsLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false });
 const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH;
 
 function requireAdmin(req, res, next) {
@@ -60,6 +60,20 @@ function sameOrigin(req, res, next) {
   }
   next();
 }
+
+app.post("/api/analytics/event", analyticsLimiter, sameOrigin, async (req,res,next) => {
+  try {
+    const event=req.body && req.body.event;
+    if(event==="page_view"){
+      const allowed=new Set(["home","how","faq","personal","complete","share"]);
+      const page=allowed.has(req.body.page)?req.body.page:"home";
+      await pool.query("INSERT INTO daily_analytics(metric_date,metric_key,metric_value) VALUES(CURRENT_DATE,?,1) ON DUPLICATE KEY UPDATE metric_value=metric_value+1",["page_view:"+page]);
+    } else if(event==="share_completed"){
+      await pool.query("INSERT INTO daily_analytics(metric_date,metric_key,metric_value) VALUES(CURRENT_DATE,'share_completed',1) ON DUPLICATE KEY UPDATE metric_value=metric_value+1");
+    } else return res.status(400).json({error:"Unsupported analytics event."});
+    res.set("Cache-Control","no-store").json({success:true});
+  } catch(error){next(error);}
+});
 
 app.get("/api/health", async (_req, res) => {
   try { await pool.query("SELECT 1"); res.json({ status: "ok" }); }
@@ -90,6 +104,7 @@ app.post("/api/applications", applicationLimiter, sameOrigin, async (req, res, n
       "INSERT INTO applicants (full_name,email,phone,state,lga,reason) VALUES (?,?,?,?,?,?)",
       [fullName,email,phone,state,lga,reason]
     );
+    await pool.query("INSERT INTO daily_analytics(metric_date,metric_key,metric_value) VALUES(CURRENT_DATE,'application_submitted',1) ON DUPLICATE KEY UPDATE metric_value=metric_value+1");
     const reference = "CS-" + String(result.insertId).padStart(7, "0");
     res.status(201).json({ success: true, reference });
   } catch (error) { next(error); }
@@ -122,41 +137,23 @@ app.post("/api/admin/logout", requireAdmin, requireCsrf, (req, res, next) => {
     res.json({ success: true });
   });
 });
-app.get("/api/admin/overview", requireAdmin, async (_req, res, next) => {
+app.get("/api/admin/analytics", requireAdmin, async (_req, res, next) => {
   try {
-    const [[{ total }]] = await pool.query("SELECT COUNT(*) AS total FROM applicants");
-    const [[{ pending }]] = await pool.query("SELECT COUNT(*) AS pending FROM applicants WHERE status='pending'");
-    const [[{ approved }]] = await pool.query("SELECT COUNT(*) AS approved FROM applicants WHERE status='approved'");
-    res.json({ total, pending, approved });
-  } catch (error) { next(error); }
-});
-app.get("/api/admin/applicants", requireAdmin, async (req, res, next) => {
-  try {
-    const status = ["pending", "approved", "rejected"].includes(req.query.status) ? req.query.status : null;
-    const [rows] = status
-      ? await pool.query("SELECT id, full_name, email, phone, state, lga, reason, status, created_at FROM applicants WHERE status=? ORDER BY created_at DESC LIMIT 500", [status])
-      : await pool.query("SELECT id, full_name, email, phone, state, lga, reason, status, created_at FROM applicants ORDER BY created_at DESC LIMIT 500");
-    res.json(rows);
-  } catch (error) { next(error); }
-});
-app.get("/api/admin/applicants/:id", requireAdmin, async (req, res, next) => {
-  try {
-    if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: "Invalid applicant ID." });
-    const [rows] = await pool.query("SELECT id, full_name, email, phone, state, lga, reason, status, admin_note, created_at, updated_at FROM applicants WHERE id=?", [req.params.id]);
-    if (!rows.length) return res.status(404).json({ error: "Applicant not found." });
-    res.json(rows[0]);
-  } catch (error) { next(error); }
-});
-app.patch("/api/admin/applicants/:id", requireAdmin, requireCsrf, async (req, res, next) => {
-  try {
-    if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: "Invalid applicant ID." });
-    const status = req.body.status;
-    if (!["pending", "approved", "rejected"].includes(status)) return res.status(400).json({ error: "Invalid application status." });
-    const note = cleanText(req.body.admin_note, 2000);
-    const [result] = await pool.query("UPDATE applicants SET status=?, admin_note=? WHERE id=?", [status, note, req.params.id]);
-    if (!result.affectedRows) return res.status(404).json({ error: "Applicant not found." });
-    res.json({ success: true });
-  } catch (error) { next(error); }
+    const [[totals]] = await pool.query(
+      "SELECT COALESCE(SUM(CASE WHEN metric_key LIKE 'page_view:%' THEN metric_value ELSE 0 END),0) AS visitors, COALESCE(SUM(CASE WHEN metric_key='share_completed' THEN metric_value ELSE 0 END),0) AS shares, COALESCE(SUM(CASE WHEN metric_key='application_submitted' THEN metric_value ELSE 0 END),0) AS applications FROM daily_analytics"
+    );
+    const [daily] = await pool.query(
+      "SELECT DATE_FORMAT(metric_date,'%Y-%m-%d') AS metric_date, metric_key, metric_value FROM daily_analytics WHERE metric_date >= CURRENT_DATE - INTERVAL 29 DAY ORDER BY metric_date ASC"
+    );
+    const [topPages] = await pool.query(
+      "SELECT SUBSTRING(metric_key,11) AS page, SUM(metric_value) AS views FROM daily_analytics WHERE metric_key LIKE 'page_view:%' GROUP BY metric_key ORDER BY views DESC LIMIT 8"
+    );
+    const [[today]] = await pool.query(
+      "SELECT COALESCE(SUM(CASE WHEN metric_key LIKE 'page_view:%' THEN metric_value ELSE 0 END),0) AS visitors, COALESCE(SUM(CASE WHEN metric_key='share_completed' THEN metric_value ELSE 0 END),0) AS shares, COALESCE(SUM(CASE WHEN metric_key='application_submitted' THEN metric_value ELSE 0 END),0) AS applications FROM daily_analytics WHERE metric_date=CURRENT_DATE"
+    );
+    const shareRate = Number(totals.visitors) ? Number((Number(totals.shares) / Number(totals.visitors) * 100).toFixed(1)) : 0;
+    res.set("Cache-Control","no-store").json({totals,today,daily,topPages,shareRate});
+  } catch(error) { next(error); }
 });
 app.get("/api/admin/content", requireAdmin, async (_req, res, next) => {
   try { const [rows] = await pool.query("SELECT content_key, content_value, updated_at FROM site_content ORDER BY content_key"); res.json(rows); }
