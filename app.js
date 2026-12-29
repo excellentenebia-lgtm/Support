@@ -8,6 +8,7 @@ function route() {
   pages.forEach((item) => item.classList.toggle("active", item === page));
   if (!page) { location.hash = "#home"; return; }
   window.scrollTo({ top: 0, behavior: "instant" });
+  loadConfiguredAds();
 }
 
 async function loadPublishedContent() {
@@ -87,3 +88,26 @@ $("shareBtn")?.addEventListener("click", async () => {
   }
 });
 loadPublishedContent();
+loadConfiguredAds();
+
+function loadConfiguredAds() {
+  const units = [...document.querySelectorAll(".page.active ins.adsbygoogle")];
+  const ready = units.filter((unit) => /^ca-pub-\d+$/.test(unit.dataset.adClient || "") && /^\d+$/.test(unit.dataset.adSlot || ""));
+  if (!ready.length) return;
+  if (!document.querySelector('script[data-support-adsense="true"]')) {
+    const client = ready[0].dataset.adClient;
+    const script = document.createElement("script");
+    script.async = true;
+    script.crossOrigin = "anonymous";
+    script.dataset.supportAdsense = "true";
+    script.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + encodeURIComponent(client);
+    document.head.appendChild(script);
+  }
+  ready.forEach((unit) => {
+    if (unit.dataset.initialized === "true") return;
+    unit.dataset.initialized = "true";
+    unit.closest(".ad-wrap")?.querySelector(".ad-fallback")?.remove();
+    try { (window.adsbygoogle = window.adsbygoogle || []).push({}); }
+    catch (error) { unit.dataset.initialized = "false"; console.warn("Ad unit could not be loaded.", error); }
+  });
+}
