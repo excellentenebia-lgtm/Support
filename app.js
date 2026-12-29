@@ -2,7 +2,12 @@
 const $ = (id) => document.getElementById(id);
 const pages = [...document.querySelectorAll(".page")];
 
-function trackPageView() {\n  const page=(location.hash||"#home").slice(1);\n  fetch("/api/analytics/event",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event:"page_view",page})}).catch(()=>{});\n}\n\nfunction route() {
+function trackPageView() {
+  const page=(location.hash||"#home").slice(1);
+  fetch("/api/analytics/event",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event:"page_view",page})}).catch(()=>{});
+}
+
+function route() {
   const id = (location.hash || "#home").slice(1);
   const page = document.getElementById(id);
   pages.forEach((item) => item.classList.toggle("active", item === page));
