@@ -51,7 +51,7 @@ async function submitApplication(event) {
     setFormMessage("Please confirm that you have read the privacy notice.", true);
     return;
   }
-  delete values.consent;
+  values.consent = true;
   submit.disabled = true;
   submit.textContent = "Submitting…";
   try {
