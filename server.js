@@ -76,6 +76,7 @@ app.post("/api/applications", applicationLimiter, sameOrigin, async (req, res, n
   try {
     const body = req.body || {};
     if (cleanText(body.website, 200)) return res.status(400).json({ error: "Invalid application." });
+    if (body.consent !== true) return res.status(400).json({ error: "Please accept the privacy notice before submitting." });
     const fullName = cleanText(body.full_name, 160);
     const email = cleanText(body.email, 190).toLowerCase();
     const phone = cleanText(body.phone, 40);
