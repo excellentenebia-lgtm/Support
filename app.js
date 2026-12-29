@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const pages = [...document.querySelectorAll(".page")];
 
-function route() {
+function trackPageView() {\n  const page=(location.hash||"#home").slice(1);\n  fetch("/api/analytics/event",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event:"page_view",page})}).catch(()=>{});\n}\n\nfunction route() {
   const id = (location.hash || "#home").slice(1);
   const page = document.getElementById(id);
   pages.forEach((item) => item.classList.toggle("active", item === page));
@@ -82,7 +82,9 @@ $("shareBtn")?.addEventListener("click", async () => {
   const url = location.origin + location.pathname + "#home";
   try {
     if (navigator.share) await navigator.share({ title: "Community Support Programme", text: "Read the programme information.", url });
-    else { await navigator.clipboard.writeText(url); $("shareStatus").textContent = "Link copied. Share it with someone who may find the information useful."; }
+    else await navigator.clipboard.writeText(url);
+    await fetch("/api/analytics/event",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event:"share_completed"})}).catch(()=>{});
+    $("shareStatus").textContent = "Thanks for sharing the programme information.";
   } catch (error) {
     if (error.name !== "AbortError") $("shareStatus").textContent = "Sharing is unavailable in this browser.";
   }
