@@ -1,3 +1,7 @@
+// DEMO ONLY: this password is public because this site is hosted as static files.
+// Do not use this gate to protect personal, financial, or confidential information.
+window.SUPPORT_ADMIN_PASSWORD = "Exskcom1212@#";
+
 // Configure these values after Google AdSense approves the site and you create ad units.
 const ADSENSE_PUBLISHER_ID = "ca-pub-REPLACE_WITH_PUBLISHER_ID";
 const ADSENSE_SLOT_IDS = ["REPLACE_WITH_HOME_BANNER_SLOT","REPLACE_WITH_HOME_INCONTENT_SLOT","REPLACE_WITH_PERSONAL_FORM_SLOT","REPLACE_WITH_BANK_FORM_SLOT","REPLACE_WITH_SHARE_PAGE_SLOT","REPLACE_WITH_CONFIRMATION_SLOT","REPLACE_WITH_INFO_SLOT","REPLACE_WITH_FAQ_SLOT"];
