@@ -1,44 +1,89 @@
-// DEMO ONLY: this password is public because this site is hosted as static files.
-// Do not use this gate to protect personal, financial, or confidential information.
-window.SUPPORT_ADMIN_PASSWORD = "Exskcom1212@#";
+// Public website behaviour. No passwords or private credentials belong in this file.
+const $ = (id) => document.getElementById(id);
+const pages = [...document.querySelectorAll(".page")];
 
-// Configure these values after Google AdSense approves the site and you create ad units.
-const ADSENSE_PUBLISHER_ID = "ca-pub-REPLACE_WITH_PUBLISHER_ID";
-const ADSENSE_SLOT_IDS = ["REPLACE_WITH_HOME_BANNER_SLOT","REPLACE_WITH_HOME_INCONTENT_SLOT","REPLACE_WITH_PERSONAL_FORM_SLOT","REPLACE_WITH_BANK_FORM_SLOT","REPLACE_WITH_SHARE_PAGE_SLOT","REPLACE_WITH_CONFIRMATION_SLOT","REPLACE_WITH_INFO_SLOT","REPLACE_WITH_FAQ_SLOT"];
-// The page contains standard responsive AdSense <ins class="adsbygoogle"> units.
-// Ads are not counted as shares and must never be placed to encourage clicks.
-function showConfiguredAds(){
-  const ready = /^ca-pub-\\d+$/.test(ADSENSE_PUBLISHER_ID) && ADSENSE_SLOT_IDS.every(id => /^\\d+$/.test(id));
-  if(!ready) return;
-  const loader = document.createElement("script");
-  loader.async = true;
-  loader.crossOrigin = "anonymous";
-  loader.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + ADSENSE_PUBLISHER_ID;
-  document.head.appendChild(loader);
-  document.querySelectorAll(".page.active ins.adsbygoogle").forEach((unit)=>{
-    if(unit.dataset.initialized === "true") return;
-    const allUnits = Array.from(document.querySelectorAll("ins.adsbygoogle"));
-    const index = allUnits.indexOf(unit);
-    unit.dataset.adClient = ADSENSE_PUBLISHER_ID;
-    unit.dataset.adSlot = ADSENSE_SLOT_IDS[index] || "";
-    unit.dataset.initialized = "true";
-    try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch(error) { console.warn("AdSense unit could not load",error); }
-  });
+function route() {
+  const id = (location.hash || "#home").slice(1);
+  const page = document.getElementById(id);
+  pages.forEach((item) => item.classList.toggle("active", item === page));
+  if (!page) { location.hash = "#home"; return; }
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
-function route(){
-  const id=(location.hash||"#home").slice(1);
-  const page=document.getElementById(id);
-  document.querySelectorAll(".page").forEach(el=>el.classList.toggle("active",el===page));
-  if(!page){location.hash="#home";return;}
-  window.scrollTo({top:0,behavior:"instant"});
-  showConfiguredAds();
+
+async function loadPublishedContent() {
+  try {
+    const response = await fetch("/api/public/content", { headers: { Accept: "application/json" } });
+    if (!response.ok) return;
+    const content = await response.json();
+    const headline = $("homeHeadline");
+    const subheadline = $("homeSubheadline");
+    const announcement = $("announcement");
+    if (headline && content.headline) headline.textContent = content.headline;
+    if (subheadline && content.subheadline) subheadline.textContent = content.subheadline;
+    if (announcement && content.announcement) {
+      announcement.textContent = content.announcement;
+      announcement.hidden = false;
+    }
+    const flyer = $("programmeFlyer");
+    if (flyer && content.flyer_url && /^https:\/\//i.test(content.flyer_url)) {
+      flyer.src = content.flyer_url;
+      flyer.hidden = false;
+    }
+  } catch { /* The public site remains readable if the API is unavailable. */ }
 }
-window.addEventListener("hashchange",route);route();
-document.getElementById("themeToggle").addEventListener("click",()=>document.body.classList.toggle("dark"));
-document.querySelectorAll(".demo-form").forEach(form=>form.addEventListener("submit",event=>{event.preventDefault();alert("Preview only. No information was submitted or saved.");location.hash="#bank";}));
-document.getElementById("bankPreview").addEventListener("click",()=>location.hash="#share");
-document.getElementById("shareBtn").addEventListener("click",async()=>{
- const url=location.origin+location.pathname+"#home";
- try{if(navigator.share) await navigator.share({title:"Programme information",text:"Read the public programme information.",url});else{await navigator.clipboard.writeText(url);document.getElementById("shareStatus").textContent="Link copied. Share it with someone who may find the information useful.";}}catch(e){if(e.name!=="AbortError")document.getElementById("shareStatus").textContent="Sharing is unavailable in this browser.";}
+
+function setFormMessage(message, isError = false) {
+  const target = $("applicationMessage");
+  if (!target) return;
+  target.textContent = message;
+  target.classList.toggle("error", isError);
+  target.classList.remove("hidden");
+}
+
+async function submitApplication(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  const values = Object.fromEntries(new FormData(form).entries());
+  if (values.website) return;
+  if (values.consent !== "on") {
+    setFormMessage("Please confirm that you have read the privacy notice.", true);
+    return;
+  }
+  delete values.consent;
+  submit.disabled = true;
+  submit.textContent = "Submitting…";
+  try {
+    const response = await fetch("/api/applications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(values)
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Your application could not be submitted. Please try again.");
+    form.reset();
+    setFormMessage("Your application has been received. Your reference number is " + result.reference + ". Keep it safe. Submission does not guarantee approval.");
+    $("applicationReference").textContent = result.reference;
+    location.hash = "#complete";
+  } catch (error) {
+    setFormMessage(error.message, true);
+  } finally {
+    submit.disabled = false;
+    submit.textContent = "Submit application";
+  }
+}
+
+window.addEventListener("hashchange", route);
+route();
+$("themeToggle")?.addEventListener("click", () => document.body.classList.toggle("dark"));
+$("applicationForm")?.addEventListener("submit", submitApplication);
+$("shareBtn")?.addEventListener("click", async () => {
+  const url = location.origin + location.pathname + "#home";
+  try {
+    if (navigator.share) await navigator.share({ title: "Community Support Programme", text: "Read the programme information.", url });
+    else { await navigator.clipboard.writeText(url); $("shareStatus").textContent = "Link copied. Share it with someone who may find the information useful."; }
+  } catch (error) {
+    if (error.name !== "AbortError") $("shareStatus").textContent = "Sharing is unavailable in this browser.";
+  }
 });
-showConfiguredAds();
+loadPublishedContent();
