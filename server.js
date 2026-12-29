@@ -68,6 +68,10 @@ app.post("/api/analytics/event", analyticsLimiter, sameOrigin, async (req,res,ne
       const allowed=new Set(["home","how","faq","personal","complete","share"]);
       const page=allowed.has(req.body.page)?req.body.page:"home";
       await pool.query("INSERT INTO daily_analytics(metric_date,metric_key,metric_value) VALUES(CURRENT_DATE,?,1) ON DUPLICATE KEY UPDATE metric_value=metric_value+1",["page_view:"+page]);
+      const ua=req.get("user-agent")||"";
+      const device=/ipad|tablet/i.test(ua)?"tablet":(/mobile|android|iphone/i.test(ua)?"mobile":"desktop");
+      const browser=/edg\\//i.test(ua)?"Edge":(/firefox\\//i.test(ua)?"Firefox":(/chrome\\//i.test(ua)?"Chrome":(/safari\\//i.test(ua)?"Safari":"Other")));
+      await pool.query("INSERT INTO daily_analytics(metric_date,metric_key,metric_value) VALUES(CURRENT_DATE,?,1),(CURRENT_DATE,?,1) ON DUPLICATE KEY UPDATE metric_value=metric_value+1",["device:"+device,"browser:"+browser]);
     } else if(event==="share_completed"){
       await pool.query("INSERT INTO daily_analytics(metric_date,metric_key,metric_value) VALUES(CURRENT_DATE,'share_completed',1) ON DUPLICATE KEY UPDATE metric_value=metric_value+1");
     } else return res.status(400).json({error:"Unsupported analytics event."});
@@ -145,6 +149,8 @@ app.get("/api/admin/analytics", requireAdmin, async (_req, res, next) => {
     const [daily] = await pool.query(
       "SELECT DATE_FORMAT(metric_date,'%Y-%m-%d') AS metric_date, metric_key, metric_value FROM daily_analytics WHERE metric_date >= CURRENT_DATE - INTERVAL 29 DAY ORDER BY metric_date ASC"
     );
+    const [devices] = await pool.query("SELECT SUBSTRING(metric_key,8) AS label,SUM(metric_value) AS count FROM daily_analytics WHERE metric_key LIKE 'device:%' GROUP BY metric_key ORDER BY count DESC");
+    const [browsers] = await pool.query("SELECT SUBSTRING(metric_key,9) AS label,SUM(metric_value) AS count FROM daily_analytics WHERE metric_key LIKE 'browser:%' GROUP BY metric_key ORDER BY count DESC");
     const [topPages] = await pool.query(
       "SELECT SUBSTRING(metric_key,11) AS page, SUM(metric_value) AS views FROM daily_analytics WHERE metric_key LIKE 'page_view:%' GROUP BY metric_key ORDER BY views DESC LIMIT 8"
     );
@@ -152,7 +158,7 @@ app.get("/api/admin/analytics", requireAdmin, async (_req, res, next) => {
       "SELECT COALESCE(SUM(CASE WHEN metric_key LIKE 'page_view:%' THEN metric_value ELSE 0 END),0) AS visitors, COALESCE(SUM(CASE WHEN metric_key='share_completed' THEN metric_value ELSE 0 END),0) AS shares, COALESCE(SUM(CASE WHEN metric_key='application_submitted' THEN metric_value ELSE 0 END),0) AS applications FROM daily_analytics WHERE metric_date=CURRENT_DATE"
     );
     const shareRate = Number(totals.visitors) ? Number((Number(totals.shares) / Number(totals.visitors) * 100).toFixed(1)) : 0;
-    res.set("Cache-Control","no-store").json({totals,today,daily,topPages,shareRate});
+    res.set("Cache-Control","no-store").json({totals,today,daily,topPages,devices,browsers,shareRate});
   } catch(error) { next(error); }
 });
 app.get("/api/admin/content", requireAdmin, async (_req, res, next) => {
