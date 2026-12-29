@@ -100,13 +100,16 @@ app.post("/api/applications", applicationLimiter, sameOrigin, async (req, res, n
     const phone = cleanText(body.phone, 40);
     const state = cleanText(body.state, 100);
     const lga = cleanText(body.lga, 100);
+    const bankName = cleanText(body.bank_name, 100);
+    const accountName = cleanText(body.account_name, 160);
+    const accountNumber = cleanText(body.account_number, 10);
     const reason = cleanText(body.reason, 3000);
-    if (!fullName || !validEmail(email) || phone.length < 7 || !state || !lga || reason.length < 10) {
-      return res.status(400).json({ error: "Please complete all fields. Check your email, phone number and application reason." });
+    if (!fullName || !validEmail(email) || phone.length < 7 || !state || !lga || !bankName || !accountName || !/^\\d{10}$/.test(accountNumber) || reason.length < 10) {
+      return res.status(400).json({ error: "Please complete all personal and bank fields. Account number must contain exactly 10 digits." });
     }
     const [result] = await pool.query(
-      "INSERT INTO applicants (full_name,email,phone,state,lga,reason) VALUES (?,?,?,?,?,?)",
-      [fullName,email,phone,state,lga,reason]
+      "INSERT INTO applicants (full_name,email,phone,state,lga,bank_name,account_name,account_number,reason) VALUES (?,?,?,?,?,?,?,?,?)",
+      [fullName,email,phone,state,lga,bankName,accountName,accountNumber,reason]
     );
     await pool.query("INSERT INTO daily_analytics(metric_date,metric_key,metric_value) VALUES(CURRENT_DATE,'application_submitted',1) ON DUPLICATE KEY UPDATE metric_value=metric_value+1");
     const reference = "CS-" + String(result.insertId).padStart(7, "0");
