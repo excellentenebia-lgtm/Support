@@ -78,6 +78,12 @@ window.addEventListener("hashchange", route);
 route();
 $("themeToggle")?.addEventListener("click", () => document.body.classList.toggle("dark"));
 $("applicationForm")?.addEventListener("submit", submitApplication);
+$("nextApplicationStep")?.addEventListener("click",()=>{
+  const form=$("applicationForm"), fields=["full_name","state","lga","phone","email"];
+  for(const name of fields){const field=form.elements[name];if(!field.reportValidity())return;}
+  $("personalStep").classList.add("hidden");$("bankStep").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"});
+});
+$("backApplicationStep")?.addEventListener("click",()=>{$("bankStep").classList.add("hidden");$("personalStep").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"});});
 $("shareBtn")?.addEventListener("click", async () => {
   const url = location.origin + location.pathname + "#home";
   try {
