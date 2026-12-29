@@ -4,7 +4,7 @@ USE community_support;
 CREATE TABLE IF NOT EXISTS applicants (
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
  full_name VARCHAR(160) NOT NULL,email VARCHAR(190) NOT NULL,phone VARCHAR(40) NOT NULL,
- state VARCHAR(100) NOT NULL,lga VARCHAR(100) NOT NULL,reason TEXT NOT NULL,
+ state VARCHAR(100) NOT NULL,lga VARCHAR(100) NOT NULL,bank_name VARCHAR(100) NOT NULL,account_name VARCHAR(160) NOT NULL,account_number CHAR(10) NOT NULL,reason TEXT NOT NULL,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,INDEX applicants_created(created_at)
 ) ENGINE=InnoDB;
 -- Anonymous daily aggregate metrics only: no IP address, visitor ID or personal details.
